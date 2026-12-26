@@ -20,6 +20,8 @@ real training needs a GPU, real corpora, and (optionally) a teacher API key.
 | Plan B: LoRA-per-dialect, classifier-merged at inference | `src/lora.py`, `src/train.py --lora-rank`, `src/predict.py` |
 | Meta touch: training journal as fake commits | `src/train.py --journal`, `src/distill.py commits` |
 | Chatbot front end | `src/chat.py` |
+| Synthetic starter corpus | `src/make_data.py` |
+| One-command phase runners | `src/phases.py` |
 
 ## Domain sheet
 
@@ -73,6 +75,25 @@ by weighted sampling with replacement. A held-out slice per domain is used for p
 # 5. meta touch: turn the training journal into commit-dialect training data
  python -m src.distill commits --metrics outputs/base/metrics.jsonl --out data/commits.jsonl
 ```
+
+## Phased execution (Phases 1–5)
+
+```bash
+# synthetic starter corpus (replace with real tagged data for real runs)
+python -m src.make_data --out data --n 200 --bridges 100
+
+python -m src.phases phase1                                      # transformer + router unit tests
+python -m src.phases phase2 --preset small --steps 20000         # baseline + ppl + bleed-through
+python -m src.phases phase3 --preset small --steps 20000         # bridges A/B, reports delta bleed-through
+python -m src.phases phase4 --preset small                       # teacher ingestion (needs ANAX_TEACHER_API_KEY) + LoRA adapters
+python -m src.phases phase5 --checkpoint outputs/phase3/bridges/final.pt --judge
+```
+
+Each phase writes checkpoints, metrics, and bench reports under `outputs/phaseN/`; phase 3 writes
+`comparison.json` with the bleed-through delta (negative = bridges help). All phases accept
+`--data-dir`, `--out-root`, `--steps`, `--seq-len`; the `tiny` preset runs the whole pipeline on CPU
+for plumbing checks. Phase 4 skips teacher ingestion when `ANAX_TEACHER_API_KEY` is unset and trains
+adapters on the synthetic corpus instead.
 
 ### Plan B (LoRA zoo)
 
