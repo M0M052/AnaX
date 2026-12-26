@@ -138,6 +138,13 @@ class TestData(unittest.TestCase):
             self.assertTrue(rows)
             self.assertTrue(all(len(r) < 256 for r in rows))
 
+    def test_val_split_guarantees_held_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_dataset(tmp, domains=("shakes",), n=3)
+            pools, val = load_dataset(tmp, domains=["shakes"], val_fraction=0.05, seed=0)
+            self.assertEqual(len(val["shakes"]), 1)
+            self.assertEqual(len(pools["shakes"]), 2)
+
     def test_perplexity_for_rows(self):
         model, tokenizer = make_tiny_model()
         rows = [tokenizer.encode("hello there", domain_tag="<chat>")]

@@ -1,6 +1,6 @@
 import unittest
 
-from src.ingest_repo import clean_commit_message, issue_to_text
+from src.ingest_repo import clean_commit_message, dedupe, issue_to_text
 
 
 class TestIngestRepo(unittest.TestCase):
@@ -18,6 +18,9 @@ class TestIngestRepo(unittest.TestCase):
         self.assertIsNone(issue_to_text("", ""))
         self.assertIsNone(issue_to_text("Hi", ""))
         self.assertEqual(len(issue_to_text("Title", "b" * 1000)), 500)
+
+    def test_dedupe(self):
+        self.assertEqual(dedupe(["a", "b", "a", "c", "b"]), ["a", "b", "c"])
 
 
 if __name__ == "__main__":

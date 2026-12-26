@@ -108,10 +108,13 @@ python -m src.ingest_repo --repo M0M052/AnaX --out data_coding --max-commits 200
 python -m src.phases phase2 --data-dir data_coding --preset tiny --steps 20000 --seq-len 256 --eval-every 1000
 ```
 
-The ingester writes `commits.jsonl` (commit subjects, merges excluded) and `issues.jsonl` (issue
-title + body, pull requests excluded). It reads the repo's default branch. Use `--append` to combine
-multiple repos in one data dir; otherwise each run overwrites. Training uses whichever domain files
-exist in the data dir, so a coding-only corpus trains a two-expert model automatically.
+The ingester writes `commits.jsonl` (commit subjects, merges excluded) and `issues.jsonl` (issue and
+pull-request title + body, plus conversation comments). It reads the repo's default branch.
+`--max-comment-threads` caps how many threads have comments fetched (each thread is one extra API
+call). Use `--append` to combine multiple repos in one data dir; otherwise each run overwrites.
+Training uses whichever domain files exist in the data dir, so a coding-only corpus trains a
+two-expert model automatically. Each domain keeps at least one held-out example when possible, so
+per-domain perplexity is never silently empty on small datasets.
 
 ## Phased execution (Phases 1–5)
 

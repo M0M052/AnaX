@@ -2,6 +2,7 @@ import argparse
 import json
 import math
 import subprocess
+import sys
 from pathlib import Path
 
 PER_PAGE = 100
@@ -29,6 +30,10 @@ def issue_to_text(title, body, min_chars=10, max_chars=500):
     return text[:max_chars]
 
 
+def dedupe(texts):
+    return list(dict.fromkeys(texts))
+
+
 def gh_jsonl(endpoint, jq):
     result = subprocess.run(
         ["gh", "api", endpoint, "--jq", jq],
@@ -45,18 +50,11 @@ def gh_jsonl(endpoint, jq):
     return rows
 
 
-def fetch_all(repo, kind, max_items):
-    if kind == "commits":
-        jq = ".[] | {text: .commit.message}"
-    else:
-        jq = ".[] | select(.pull_request == null) | {title: .title, body: .body}"
+def fetch_paginated(endpoint_base, jq, max_items, extra_query=""):
     rows = []
     max_pages = math.ceil(max_items / PER_PAGE)
     for page in range(1, max_pages + 1):
-        if kind == "commits":
-            endpoint = f"repos/{repo}/commits?per_page={PER_PAGE}&page={page}"
-        else:
-            endpoint = f"repos/{repo}/issues?state=all&per_page={PER_PAGE}&page={page}"
+        endpoint = f"{endpoint_base}?per_page={PER_PAGE}&page={page}{extra_query}"
         page_rows = gh_jsonl(endpoint, jq)
         if not page_rows:
             break
@@ -64,10 +62,6 @@ def fetch_all(repo, kind, max_items):
         if len(page_rows) < PER_PAGE:
             break
     return rows[:max_items]
-
-
-def dedupe(texts):
-    return list(dict.fromkeys(texts))
 
 
 def write_examples(path, texts, append=False):
@@ -78,31 +72,61 @@ def write_examples(path, texts, append=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Ingest GitHub repo commits and issues into training JSONL.")
+    parser = argparse.ArgumentParser(description="Ingest GitHub repo commits, issues, PRs and comments into training JSONL.")
     parser.add_argument("--repo", required=True, help="owner/repo on GitHub (requires authenticated gh CLI)")
     parser.add_argument("--out", default="data_coding")
     parser.add_argument("--max-commits", type=int, default=200)
-    parser.add_argument("--max-issues", type=int, default=100)
-    parser.add_argument("--append", action="store_true")
+    parser.add_argument("--max-issues", type=int, default=100, help="issues + PRs to read")
+    parser.add_argument("--max-comment-threads", type=int, default=50, help="cap on threads whose comments are fetched")
+    parser.add_argument("--append", action="store_true", help="append to existing files instead of overwriting")
     args = parser.parse_args()
     if "/" not in args.repo:
         raise SystemExit("--repo must be owner/repo")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    commit_rows = fetch_all(args.repo, "commits", args.max_commits)
+    commit_rows = fetch_paginated(
+        f"repos/{args.repo}/commits", ".[] | {text: .commit.message}", args.max_commits
+    )
     commit_texts = dedupe([t for t in (clean_commit_message(r.get("text")) for r in commit_rows) if t])
     if commit_texts:
         write_examples(out / "commits.jsonl", commit_texts, args.append)
     print(f"commits: {len(commit_texts)} examples -> {out / 'commits.jsonl'}")
 
-    issue_rows = fetch_all(args.repo, "issues", args.max_issues)
-    issue_texts = dedupe([t for t in (issue_to_text(r.get("title"), r.get("body")) for r in issue_rows) if t])
-    if issue_texts:
-        write_examples(out / "issues.jsonl", issue_texts, args.append)
-        print(f"issues: {len(issue_texts)} examples -> {out / 'issues.jsonl'}")
-    else:
-        print("issues: none found (skipped)")
+    threads = fetch_paginated(
+        f"repos/{args.repo}/issues",
+        ".[] | {number: .number, title: .title, body: .body, comments: .comments}",
+        args.max_issues,
+        extra_query="&state=all",
+    )
+    texts = [t for t in (issue_to_text(r.get("title"), r.get("body")) for r in threads) if t]
+    n_threads = 0
+    n_comments = 0
+    for r in threads:
+        if not r.get("comments"):
+            continue
+        if n_threads >= args.max_comment_threads:
+            break
+        n_threads += 1
+        try:
+            comments = fetch_paginated(
+                f"repos/{args.repo}/issues/{r['number']}/comments", ".[] | {body: .body}", PER_PAGE
+            )
+        except SystemExit as e:
+            print(f"warning: could not fetch comments for #{r['number']}: {e}", file=sys.stderr)
+            break
+        for c in comments:
+            t = issue_to_text("", c.get("body"))
+            if t:
+                texts.append(t)
+                n_comments += 1
+    texts = dedupe(texts)
+    if texts:
+        write_examples(out / "issues.jsonl", texts, args.append)
+    print(
+        f"issues+PRs+comments: {len(texts)} examples "
+        f"({n_comments} comments from {n_threads} threads) -> {out / 'issues.jsonl'}"
+    )
 
 
 if __name__ == "__main__":

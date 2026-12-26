@@ -49,6 +49,9 @@ def load_dataset(data_dir, val_fraction=0.05, bridge_weight=0.5, domains=None, s
         examples = [Example(text=r["text"], domain=d) for r in load_jsonl(path) if r.get("text")]
         rng.shuffle(examples)
         n_val = int(len(examples) * val_fraction)
+        if len(examples) >= 2:
+            n_val = max(1, n_val)
+        n_val = min(n_val, max(0, len(examples) - 1))
         val[d] = examples[:n_val]
         pools[d] = [(e, WEIGHTS.get(d, 1.0)) for e in examples[n_val:]]
     bridge_path = data_dir / "bridges.jsonl"
