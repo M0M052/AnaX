@@ -37,6 +37,32 @@ def phase1(args):
     run_cmd([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-k", "TestModel", "-v"])
 
 
+def demo(args):
+    from src.make_data import generate
+
+    root = Path(args.out_root) / "demo"
+    data_dir = root / "data"
+    print(f"demo: synthetic corpus -> {data_dir}")
+    generate(data_dir, n=60, n_bridges=12, seed=0)
+    out = root / "run"
+    run_module(
+        "src.train", "--data-dir", data_dir, "--out", out, "--preset", "tiny",
+        "--steps", args.steps, "--seq-len", "128", "--eval-every", "50",
+    )
+    run_module(
+        "src.eval_bench", "--checkpoint", out / "final.pt", "--data-dir", data_dir,
+        "--seq-len", "128", "--max-new-tokens", "24", "--out", root / "bench.json",
+    )
+    report = json.loads((root / "bench.json").read_text())
+    print("\ndemo results:")
+    print(f"  params: {report['params']:,}")
+    for domain, ppl in report.get("per_domain_ppl", {}).items():
+        print(f"  ppl {domain}: {ppl:.1f}")
+    print(f"  bleed-through rate: {report['purity']['bleed_through_rate']:.2%}")
+    print(f"\ndemo artifacts in {root}")
+    print("next: python -m src.phases phase2 --preset tiny --steps 20000")
+
+
 def phase2(args):
     out = Path(args.out_root) / "phase2"
     run_module("src.train", *train_cmd(args, out, extra=("--journal", out / "journal.txt")))
@@ -141,6 +167,10 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     p1 = sub.add_parser("phase1", help="build/test transformer + router (unit tests)")
     p1.set_defaults(func=phase1)
+    pd = sub.add_parser("demo", help="end-to-end CPU demo: synthetic data + tiny train + bench (~2 min)")
+    pd.add_argument("--out-root", default="outputs")
+    pd.add_argument("--steps", type=int, default=200)
+    pd.set_defaults(func=demo)
     p2 = sub.add_parser("phase2", parents=[common], help="train baseline + cheap bench metrics")
     p2.set_defaults(func=phase2)
     p3 = sub.add_parser("phase3", parents=[common], help="style-morph bridges A/B comparison")

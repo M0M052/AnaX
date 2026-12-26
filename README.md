@@ -34,12 +34,21 @@ real training needs a GPU, real corpora, and (optionally) a teacher API key.
 | commits | `<commits>` | chaotic contributor | public git messages + journal | 1.0 |
 | chat | `<chat>` | plain assistant | distilled giant transcripts | 1.0 |
 
-## Setup
+## Quick start (CPU, ~5 min)
+
+No GPU needed. Install CPU-only PyTorch to avoid the multi-GB CUDA bundle, then run the
+one-command demo:
 
 ```bash
-pip install -r requirements.txt   # torch only; everything else is stdlib
+python -m venv .venv && source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt   # torch is already satisfied; everything else is stdlib
 python -m unittest discover -s tests -v
+python -m src.phases demo         # synthetic data + tiny train + bench, ~2 min on CPU
 ```
+
+Demo artifacts land in `outputs/demo/`. On a GPU machine, install the CUDA build matching your
+driver from https://download.pytorch.org/whl/ instead.
 
 ## Data format
 
