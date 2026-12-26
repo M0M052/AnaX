@@ -39,6 +39,29 @@ def evaluate_per_domain(model, val, tokenizer, seq_len):
     return ppls
 
 
+class EarlyStopper:
+    def __init__(self, patience):
+        self.patience = patience
+        self.best = None
+        self.bad = 0
+        self.best_state = None
+
+    def update(self, metric, model):
+        if self.patience <= 0 or metric is None:
+            return False
+        if self.best is None or metric < self.best:
+            self.best = metric
+            self.bad = 0
+            self.best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+            return False
+        self.bad += 1
+        return self.bad >= self.patience
+
+    def restore(self, model):
+        if self.best_state is not None:
+            model.load_state_dict(self.best_state)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Train PersonaMoE on tagged dialect mixtures.")
     parser.add_argument("--data-dir", required=True)
@@ -57,6 +80,8 @@ def main():
     parser.add_argument("--lora-rank", type=int, default=0, help="Plan B: train LoRA adapters instead of the full model")
     parser.add_argument("--only-domain", choices=DOMAINS, default=None, help="train a single dialect (gate 1 or per-domain adapter)")
     parser.add_argument("--journal", default=None, help="optional path for fake-commit training journal")
+    parser.add_argument("--early-stop-patience", type=int, default=0,
+                        help="stop after N evals without mean val ppl improvement; restores best weights (0=disabled)")
     args = parser.parse_args()
 
     torch.manual_seed(args.seed)
@@ -97,6 +122,7 @@ def main():
     optimizer = torch.optim.AdamW(trainable, lr=args.lr)
     metrics_path = out / "metrics.jsonl"
     baseline_ppl = {}
+    stopper = EarlyStopper(args.early_stop_patience)
 
     for step in range(1, args.steps + 1):
         input_ids, _ = sampler.sample_batch(args.batch_size)
@@ -120,6 +146,13 @@ def main():
                 summary = " ".join(f"{d}={p:.1f}" for d, p in ppls.items())
                 with open(args.journal, "a", encoding="utf-8") as f:
                     f.write(f"train(persona): step {step} loss={loss.item():.3f} {summary}\n")
+            metric = sum(ppls.values()) / len(ppls) if ppls else None
+            if stopper.update(metric, model):
+                print(f"early stop at step {step}: no val ppl improvement for {args.early_stop_patience} evals")
+                break
+
+    if args.early_stop_patience:
+        stopper.restore(model)
 
     if lora_modules:
         from src.lora import save_lora_adapter

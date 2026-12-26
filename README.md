@@ -134,7 +134,9 @@ Each phase writes checkpoints, metrics, and bench reports under `outputs/phaseN/
 `comparison.json` with the bleed-through delta (negative = bridges help). All phases accept
 `--data-dir`, `--out-root`, `--steps`, `--seq-len`; the `tiny` preset runs the whole pipeline on CPU
 for plumbing checks. Phase 4 skips teacher ingestion when `ANAX_TEACHER_API_KEY` is unset and trains
-adapters on the synthetic corpus instead.
+adapters on the synthetic corpus instead. Training phases also accept `--lr` and
+`--early-stop-patience N` (stop when mean val ppl hasn't improved for N evals; best weights are
+restored) — useful for small datasets.
 
 ### Plan B (LoRA zoo)
 

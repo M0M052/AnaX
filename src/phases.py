@@ -16,6 +16,15 @@ def run_module(module, *args):
     run_cmd([sys.executable, "-m", module, *args])
 
 
+def extra_train_opts(args):
+    opts = []
+    if getattr(args, "lr", None) is not None:
+        opts += ["--lr", args.lr]
+    if getattr(args, "early_stop_patience", 0):
+        opts += ["--early-stop-patience", args.early_stop_patience]
+    return opts
+
+
 def train_cmd(args, out, bridge_weight=None, extra=()):
     cmd = [
         "--data-dir", args.data_dir, "--out", out, "--preset", args.preset,
@@ -23,6 +32,7 @@ def train_cmd(args, out, bridge_weight=None, extra=()):
     ]
     if bridge_weight is not None:
         cmd += ["--bridge-weight", bridge_weight]
+    cmd += extra_train_opts(args)
     return [*cmd, *extra]
 
 
@@ -118,6 +128,7 @@ def phase4(args):
             "src.train", "--data-dir", data_dir, "--out", out, "--init-from", base,
             "--only-domain", domain, "--lora-rank", args.lora_rank, "--preset", args.preset,
             "--steps", args.steps, "--seq-len", args.seq_len, "--eval-every", args.eval_every,
+            *extra_train_opts(args),
         )
         shutil.copy(out / "lora_adapter.pt", adapter_dir / f"{domain}.pt")
 
@@ -162,6 +173,9 @@ def main():
     common.add_argument("--seq-len", type=int, default=128)
     common.add_argument("--eval-every", type=int, default=50)
     common.add_argument("--max-new-tokens", type=int, default=48)
+    common.add_argument("--lr", type=float, default=None, help="learning rate (default: train.py's 3e-4)")
+    common.add_argument("--early-stop-patience", type=int, default=0,
+                        help="stop after N evals without mean val ppl improvement (0=disabled)")
 
     parser = argparse.ArgumentParser(description="One-command phase runners for the AnaX plan.")
     sub = parser.add_subparsers(dest="command", required=True)

@@ -20,7 +20,7 @@ from src.lora import (
 )
 from src.model import PRESETS, PersonaMoE, config_from_preset
 from src.tokenizer import ByteTokenizer
-from src.train import SPECIALS, perplexity_for_rows
+from src.train import SPECIALS, EarlyStopper, perplexity_for_rows
 
 
 def make_tiny_model():
@@ -80,6 +80,21 @@ class TestModel(unittest.TestCase):
         self.assertLess(params, 100_000_000)
         self.assertGreater(params, 1_000_000)
         print(f"\nsmall preset params: {params:,}")
+
+
+class TestEarlyStop(unittest.TestCase):
+    def test_early_stopper(self):
+        model, _ = make_tiny_model()
+        es = EarlyStopper(patience=2)
+        self.assertFalse(es.update(10.0, model))
+        self.assertFalse(es.update(9.0, model))
+        self.assertFalse(es.update(9.5, model))
+        self.assertTrue(es.update(9.6, model))
+        es.restore(model)
+        disabled = EarlyStopper(patience=0)
+        self.assertFalse(disabled.update(1.0, model))
+        self.assertFalse(disabled.update(2.0, model))
+        self.assertFalse(disabled.update(None, model))
 
 
 class TestTokenizer(unittest.TestCase):
