@@ -61,8 +61,9 @@ One JSONL file per domain in `data/`, plus an optional bridge file:
 {"text": "hark thou comrade ngl lowkey", "from": "shakes", "to": "discord"}
 ```
 
-Examples are tagged with their domain token, tiled/truncated to `--seq-len` (no padding), and mixed
-by weighted sampling with replacement. A held-out slice per domain is used for perplexity tracking.
+Examples are tagged with their domain token. Training batches tile/truncate to `--seq-len` for
+fixed-size sampling; evaluation scores each example at its natural length (truncated only, never
+repeated). A held-out slice per domain is used for perplexity tracking.
 
 ## Quickstart
 
@@ -142,7 +143,8 @@ adapters on the synthetic corpus instead.
 
 ## Honest limits
 
-- Byte-level tokenizer as a dependency-free baseline; swap in BPE for real runs.
+- Byte-level tokenizer restricted to printable ASCII (+ newline) as a dependency-free baseline;
+  non-ASCII characters become `?` and generation masks all other ids. Swap in BPE for real runs.
 - Small synthetic corpora + many training steps cause verbatim memorization (ppl ≈ 1.0);
   scale data diversity before reading too much into the metrics. The generator deduplicates
   examples and defaults to 2000 unique samples per domain for this reason.

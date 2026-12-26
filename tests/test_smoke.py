@@ -1,11 +1,12 @@
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
 
 import torch
 
-from src.data import DOMAINS, TAGS, Example, MixtureSampler, load_dataset
+from src.data import DOMAINS, TAGS, Example, MixtureSampler, encode_examples, load_dataset
 from src.distill import filter_examples, metrics_to_commits
 from src.eval_bench import detect_domains, purity_report
 from src.lora import (
@@ -19,7 +20,7 @@ from src.lora import (
 )
 from src.model import PRESETS, PersonaMoE, config_from_preset
 from src.tokenizer import ByteTokenizer
-from src.train import SPECIALS
+from src.train import SPECIALS, perplexity_for_rows
 
 
 def make_tiny_model():
@@ -94,6 +95,21 @@ class TestTokenizer(unittest.TestCase):
         out = model.generate(ids, max_new_tokens=5, stop_id=tokenizer.eos_id)
         self.assertLessEqual(out.shape[1], ids.shape[1] + 5)
 
+    def test_encode_maps_non_ascii_to_question_mark(self):
+        tokenizer = ByteTokenizer(SPECIALS)
+        ids = tokenizer.encode("héllo—world\n", add_eos=False)
+        self.assertTrue(all(i < 128 for i in ids))
+        self.assertIn(63, ids)
+        self.assertIn(10, ids)
+
+    def test_generate_respects_allowed_ids(self):
+        model, tokenizer = make_tiny_model()
+        ids = torch.tensor([tokenizer.encode("hello", add_eos=False)])
+        out = model.generate(ids, max_new_tokens=10, allowed_ids=tokenizer.generation_ids)
+        generated = out[0].tolist()[ids.shape[1]:]
+        self.assertTrue(generated)
+        self.assertTrue(all(i in tokenizer.generation_ids for i in generated))
+
 
 class TestData(unittest.TestCase):
     def test_pipeline_with_bridges(self):
@@ -112,6 +128,22 @@ class TestData(unittest.TestCase):
             first_ids = batch[:, 0].tolist()
             tag_ids = {tokenizer.special_to_id[TAGS[d]] for d in DOMAINS}
             self.assertTrue(all(i in tag_ids for i in first_ids))
+
+    def test_eval_examples_use_natural_length(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_dataset(tmp, domains=("shakes",), n=10)
+            _, val = load_dataset(tmp, domains=["shakes"], val_fraction=0.2, seed=0)
+            tokenizer = ByteTokenizer(SPECIALS)
+            rows = encode_examples(val["shakes"], tokenizer, seq_len=256)
+            self.assertTrue(rows)
+            self.assertTrue(all(len(r) < 256 for r in rows))
+
+    def test_perplexity_for_rows(self):
+        model, tokenizer = make_tiny_model()
+        rows = [tokenizer.encode("hello there", domain_tag="<chat>")]
+        ppl = perplexity_for_rows(model, rows)
+        self.assertTrue(math.isfinite(ppl))
+        self.assertGreater(ppl, 1.0)
 
 
 class TestLoRA(unittest.TestCase):

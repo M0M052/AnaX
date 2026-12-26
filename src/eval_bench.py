@@ -1,16 +1,15 @@
 import argparse
 import json
-import math
 import os
 import re
 import urllib.request
 from pathlib import Path
 
 import torch
-import torch.nn.functional as F
 
 from src.data import DOMAIN_SHEET, DOMAINS, TAGS, encode_examples, load_dataset
 from src.model import ModelConfig, PersonaMoE
+from src.train import perplexity_for_rows
 from src.tokenizer import ByteTokenizer
 
 SPECIALS = ["<eos>"] + [TAGS[d] for d in DOMAINS]
@@ -44,7 +43,10 @@ def detect_domains(text):
 @torch.no_grad()
 def generate_text(model, tokenizer, prompt, domain, max_new_tokens=48, temperature=0.8):
     ids = tokenizer.encode(prompt, domain_tag=TAGS[domain], add_eos=False)
-    out = model.generate(torch.tensor([ids]), max_new_tokens, temperature, stop_id=tokenizer.eos_id)
+    out = model.generate(
+        torch.tensor([ids]), max_new_tokens, temperature,
+        stop_id=tokenizer.eos_id, allowed_ids=tokenizer.generation_ids,
+    )
     return tokenizer.decode(out[0].tolist()[len(ids):])
 
 
@@ -53,12 +55,9 @@ def perplexity_by_domain(model, data_dir, tokenizer, seq_len):
     _, val = load_dataset(data_dir, domains=DOMAINS)
     ppls = {}
     for domain, examples in val.items():
-        ids = encode_examples(examples, tokenizer, seq_len)
-        if ids is None:
-            continue
-        logits, _ = model(ids)
-        loss = F.cross_entropy(logits[:, :-1].reshape(-1, logits.shape[-1]), ids[:, 1:].reshape(-1))
-        ppls[domain] = math.exp(loss.item())
+        ppl = perplexity_for_rows(model, encode_examples(examples, tokenizer, seq_len))
+        if ppl is not None:
+            ppls[domain] = ppl
     return ppls
 
 

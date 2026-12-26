@@ -15,16 +15,26 @@ SPECIALS = ["<eos>"] + [TAGS[d] for d in DOMAINS]
 
 
 @torch.no_grad()
+def perplexity_for_rows(model, rows):
+    if not rows:
+        return None
+    losses = []
+    for ids in rows:
+        t = torch.tensor([ids], dtype=torch.long)
+        logits, _ = model(t[:, :-1])
+        loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), t[:, 1:].reshape(-1))
+        losses.append(loss.item())
+    return math.exp(sum(losses) / len(losses))
+
+
+@torch.no_grad()
 def evaluate_per_domain(model, val, tokenizer, seq_len):
     model.eval()
     ppls = {}
     for domain, examples in val.items():
-        ids = encode_examples(examples, tokenizer, seq_len)
-        if ids is None:
-            continue
-        logits, _ = model(ids)
-        loss = F.cross_entropy(logits[:, :-1].reshape(-1, logits.shape[-1]), ids[:, 1:].reshape(-1))
-        ppls[domain] = math.exp(loss.item())
+        ppl = perplexity_for_rows(model, encode_examples(examples, tokenizer, seq_len))
+        if ppl is not None:
+            ppls[domain] = ppl
     model.train()
     return ppls
 

@@ -88,7 +88,10 @@ def main():
     apply_delta(model, mixed)
 
     ids = tokenizer.encode(args.prompt, add_eos=False)
-    out = model.generate(torch.tensor([ids]), args.max_new_tokens, args.temperature, stop_id=tokenizer.eos_id)
+    out = model.generate(
+        torch.tensor([ids]), args.max_new_tokens, args.temperature,
+        stop_id=tokenizer.eos_id, allowed_ids=tokenizer.generation_ids,
+    )
     print(tokenizer.decode(out[0].tolist()[len(ids):]))
 
 

@@ -1,18 +1,24 @@
 BYTE_VOCAB_SIZE = 256
+PRINTABLE_ASCII = set(range(32, 127)) | {10}
+QUESTION_MARK = ord("?")
 
 
 class ByteTokenizer:
-    def __init__(self, specials):
+    def __init__(self, specials, allowed_bytes=None):
         self.specials = list(specials)
         self.special_to_id = {s: BYTE_VOCAB_SIZE + i for i, s in enumerate(self.specials)}
         self.vocab_size = BYTE_VOCAB_SIZE + len(self.specials)
         self.eos_id = self.special_to_id["<eos>"]
+        self.allowed = set(allowed_bytes) if allowed_bytes is not None else set(PRINTABLE_ASCII)
+        self.generation_ids = sorted(self.allowed) + [self.eos_id]
 
     def encode(self, text, domain_tag=None, add_eos=True):
         ids = []
         if domain_tag is not None:
             ids.append(self.special_to_id[domain_tag])
-        ids.extend(text.encode("utf-8"))
+        for ch in text:
+            code = ord(ch)
+            ids.append(code if code in self.allowed else QUESTION_MARK)
         if add_eos:
             ids.append(self.eos_id)
         return ids

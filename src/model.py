@@ -174,11 +174,17 @@ class PersonaMoE(nn.Module):
         return self.lm_head(self.norm(x)), aux / self.config.n_layers
 
     @torch.no_grad()
-    def generate(self, input_ids, max_new_tokens, temperature=1.0, stop_id=None):
+    def generate(self, input_ids, max_new_tokens, temperature=1.0, stop_id=None, allowed_ids=None):
         self.eval()
+        mask = None
+        if allowed_ids is not None:
+            mask = torch.full((self.config.vocab_size,), float("-inf"), device=input_ids.device)
+            mask[torch.tensor(list(allowed_ids), dtype=torch.long, device=input_ids.device)] = 0.0
         for _ in range(max_new_tokens):
             logits, _ = self.forward(input_ids[:, - self.config.max_seq_len :])
             next_logits = logits[:, -1] / max(temperature, 1e-5)
+            if mask is not None:
+                next_logits = next_logits + mask
             next_id = torch.multinomial(F.softmax(next_logits, dim=-1), num_samples=1)
             input_ids = torch.cat([input_ids, next_id], dim=1)
             if stop_id is not None and bool((next_id == stop_id).all()):

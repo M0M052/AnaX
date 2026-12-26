@@ -29,7 +29,10 @@ def main():
         if not prompt.strip():
             continue
         ids = tokenizer.encode(prompt, domain_tag=TAGS[args.domain], add_eos=False)
-        out = model.generate(torch.tensor([ids]), args.max_new_tokens, args.temperature, stop_id=tokenizer.eos_id)
+        out = model.generate(
+            torch.tensor([ids]), args.max_new_tokens, args.temperature,
+            stop_id=tokenizer.eos_id, allowed_ids=tokenizer.generation_ids,
+        )
         print("anax> " + tokenizer.decode(out[0].tolist()[len(ids):]))
 
 

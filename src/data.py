@@ -61,13 +61,12 @@ def load_dataset(data_dir, val_fraction=0.05, bridge_weight=0.5, domains=None, s
 
 
 def encode_examples(examples, tokenizer, seq_len, max_examples=64):
-    rows = [
-        tokenizer.tile(tokenizer.encode(e.text, domain_tag=TAGS[e.domain]), seq_len)
-        for e in examples[:max_examples]
-    ]
-    if not rows:
-        return None
-    return torch.tensor(rows, dtype=torch.long)
+    rows = []
+    for e in examples[:max_examples]:
+        ids = tokenizer.encode(e.text, domain_tag=TAGS[e.domain])[: seq_len + 1]
+        if len(ids) >= 8:
+            rows.append(ids)
+    return rows
 
 
 class MixtureSampler:
