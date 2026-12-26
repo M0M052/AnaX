@@ -1,3 +1,121 @@
-# AnaX
+# AnaX — PersonaMoE scaffold
 
-Tiny persona-mixture language model (PersonaMoE) scaffold.
+A from-scratch starter codebase for the AnaX plan: a tiny Mixture-of-Experts language model with
+per-dialect experts, a learned router, style-morph bridge data, multi-teacher distillation scripts,
+a LoRA-per-dialect Plan B, and a micro-dialect purity bench. Everything runs on CPU for smoke tests;
+real training needs a GPU, real corpora, and (optionally) a teacher API key.
+
+## Plan → code map
+
+| Plan component | Where |
+|---|---|
+| Tiny modern arch (RMSNorm, RoPE, SwiGLU, GQA) | `src/model.py` |
+| Per-dialect experts + learned router | `src/model.py` (`MoE`), one expert per domain by default |
+| Router collapse guard | Switch-style load-balancing aux loss (`--aux-weight`) |
+| Domain sheet + oversampling rare dialects | `src/data.py` (`DOMAIN_SHEET`, discord weight 2.0) |
+| Domain token at the start of every example | `src/data.py` / `src/tokenizer.py` |
+| Style-morph bridge curriculum | `data/bridges.jsonl` (`{"text", "from", "to"}`), mixed via `--bridge-weight` |
+| Multi-teacher distillation | `src/distill.py generate` (persona-prompted teacher API, refusal-filtered) |
+| MicroDialectBench (ppl + adversarial purity + blind judge) | `src/eval_bench.py` |
+| Plan B: LoRA-per-dialect, classifier-merged at inference | `src/lora.py`, `src/train.py --lora-rank`, `src/predict.py` |
+| Meta touch: training journal as fake commits | `src/train.py --journal`, `src/distill.py commits` |
+| Chatbot front end | `src/chat.py` |
+
+## Domain sheet
+
+| Domain | Tag | Teacher persona | Source | Sampling weight |
+|---|---|---|---|---|
+| shakes | `<shakes>` | reply as if Polonius | Gutenberg plays and sonnets | 1.0 |
+| kernel | `<kernel>` | grumpy kernel maintainer | LKML, man pages, kernel logs | 1.0 |
+| dadshop | `<dadshop>` | dad mid-woodworking, puns mandatory | dad-joke datasets, workshop manuals | 1.0 |
+| discord | `<discord>` | chronically online mod | synthetic ToS-safe slang only | 2.0 |
+| commits | `<commits>` | chaotic contributor | public git messages + journal | 1.0 |
+| chat | `<chat>` | plain assistant | distilled giant transcripts | 1.0 |
+
+## Setup
+
+```bash
+pip install -r requirements.txt   # torch only; everything else is stdlib
+python -m unittest discover -s tests -v
+```
+
+## Data format
+
+One JSONL file per domain in `data/`, plus an optional bridge file:
+
+```json
+{"text": "hark thou art a fair maiden"}
+```
+```json
+{"text": "hark thou comrade ngl lowkey", "from": "shakes", "to": "discord"}
+```
+
+Examples are tagged with their domain token, tiled/truncated to `--seq-len` (no padding), and mixed
+by weighted sampling with replacement. A held-out slice per domain is used for perplexity tracking.
+
+## Quickstart
+
+```bash
+# 1. optional: distill synthetic dialect transcripts from a teacher API
+ export ANAX_TEACHER_API_KEY=...   # Mistral API or any OpenAI-compatible endpoint
+ python -m src.distill generate --out data --examples 200
+
+# 2. train the shared mixture (tiny preset for smoke tests, small for real runs)
+ python -m src.train --data-dir data --out outputs/base --preset small --steps 20000 \
+     --seq-len 512 --eval-every 500 --journal outputs/journal.txt
+
+# 3. bench: per-domain perplexity + adversarial bleed-through (+ optional blind judge)
+ python -m src.eval_bench --checkpoint outputs/base/final.pt --data-dir data --judge
+
+# 4. chat
+ python -m src.chat --checkpoint outputs/base/final.pt --domain shakes
+
+# 5. meta touch: turn the training journal into commit-dialect training data
+ python -m src.distill commits --metrics outputs/base/metrics.jsonl --out data/commits.jsonl
+```
+
+### Plan B (LoRA zoo)
+
+```bash
+# per-dialect adapters on the frozen shared base
+ for d in shakes kernel dadshop discord commits chat; do
+   python -m src.train --data-dir data --init-from outputs/base/final.pt \
+       --only-domain $d --lora-rank 8 --steps 2000 --out outputs/lora_$d
+   cp outputs/lora_$d/lora_adapter.pt outputs/lora/$d.pt
+ done
+
+# inference: single adapter, or style-classifier-weighted mixing
+ python -m src.predict --base outputs/base/final.pt --lora-dir outputs/lora \
+     --domain shakes --prompt "hark thou art"
+ python -m src.predict --base outputs/base/final.pt --lora-dir outputs/lora \
+     --data-dir data --prompt "ngl this is lowkey fr"
+```
+
+## Try → fail → move on gates
+
+1. **Week-1 gate:** `--only-domain shakes` single-expert fine-tune — does it sound on-domain?
+2. **Mixture gate:** joint training; the forgetting report flags any domain whose ppl worsens >30%
+   (switch to Plan B).
+3. **Router gate:** compare `bleed_through_rate` against Plan B; router collapse means more
+   adversarial router training or drop to Plan B.
+4. **Bridge gate:** train with and without `bridges.jsonl`; the bleed-through delta is the headline number.
+5. **Blind giant-test:** `eval_bench --judge` with a pre-registered win-rate threshold.
+
+## Verified smoke results (CPU, synthetic data)
+
+- 10 unit tests pass (`tests/test_smoke.py`).
+- Parameter counts: tiny preset **177,152**; small preset **80,908,288** (<100M target).
+- 60-step tiny smoke run: loss 5.596 (≈ ln 263, chance level) → 3.88; per-domain ppl 260 → ~47.
+- LoRA adapter training, adapter save/load, delta mixing, and classifier routing
+  (discord prompt → 0.98 discord adapter weight) all exercised end-to-end.
+
+## Honest limits
+
+- Byte-level tokenizer as a dependency-free baseline; swap in BPE for real runs.
+- Purity bench uses lexicon hit rates as a heuristic, not a linguistic judge; the `--judge` mode
+  needs a real teacher/judge API for the blind impersonation test.
+- Router training currently has load-balancing only — the plan's adversarial anti-bleed router
+  training is not implemented yet.
+- Distillation generates synthetic text only; no Discord scraping (ToS).
+- Actual quality ("sounds like a giant") is untested here: it needs real corpora, GPU training,
+  and teacher generations.
