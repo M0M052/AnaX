@@ -1,9 +1,19 @@
 # AnaX — PersonaMoE scaffold
 
-A from-scratch starter codebase for the AnaX plan: a tiny Mixture-of-Experts language model with
-per-dialect experts, a learned router, style-morph bridge data, multi-teacher distillation scripts,
-a LoRA-per-dialect Plan B, and a micro-dialect purity bench. Everything runs on CPU for smoke tests;
-real training needs a GPU, real corpora, and (optionally) a teacher API key.
+AnaX is a from-scratch playground for **tiny language models with personality**: a Mixture-of-Experts
+model with per-dialect experts, a learned router, style-morph bridge data, multi-teacher distillation
+scripts, a LoRA-per-dialect Plan B, and a micro-dialect purity bench.
+
+**The idea:** small models punch above their weight when data quality beats parameter count (the phi
+lesson). AnaX explores that on a CPU: dialect impersonation, a coding-assistant track built from real
+repo history, and an honest purity benchmark for models under 100M params.
+
+Everything runs on CPU for smoke tests and demos; serious training benefits from real corpora and
+(optionally) a teacher API key. Expect rough edges — this is an active research scaffold, not a
+finished product.
+
+**New here?** Jump to [Quick start (CPU)](#quick-start-cpu-5-min) for a 2-minute demo, or the
+[coding-assistant track](#coding-assistant-track-real-repo-data) for real repo data.
 
 ## Plan → code map
 
@@ -152,11 +162,27 @@ adapters on the synthetic corpus instead.
 
 ## Verified smoke results (CPU, synthetic data)
 
-- 10 unit tests pass (`tests/test_smoke.py`).
-- Parameter counts: tiny preset **177,152**; small preset **80,908,288** (<100M target).
-- 60-step tiny smoke run: loss 5.596 (≈ ln 263, chance level) → 3.88; per-domain ppl 260 → ~47.
-- LoRA adapter training, adapter save/load, delta mixing, and classifier routing
-  (discord prompt → 0.98 discord adapter weight) all exercised end-to-end.
+- 22 unit tests pass (`tests/`).
+- Parameter counts: tiny preset **~79K–202K** depending on active domains; small preset **80,908,288** (<100M target).
+- End-to-end exercised on CPU: corpus generation, training with per-domain eval, MicroDialectBench,
+  LoRA adapter training/save/load, delta mixing, classifier routing, and repo ingestion
+  (`src/ingest_repo.py`) against real GitHub repositories.
+- The demo (`python -m src.phases demo`) runs the full pipeline in ~10 seconds on CPU.
+
+## Contributing
+
+Contributions are welcome — data, domains, evals, adapters, and docs all count.
+
+- **Run the tests first:** `python -m unittest discover -s tests -v` (CPU, ~2s). Keep them passing.
+- **More data:** extend templates in `src/make_data.py`, or ingest real repos with `src/ingest_repo.py`.
+- **New domains:** add an entry to `DOMAIN_SHEET` in `src/data.py`, a bank in `src/make_data.py`,
+  and a lexicon in `src/eval_bench.py`.
+- **Evals:** add adversarial prompts or lexicons in `src/eval_bench.py`; the blind judge needs
+  `ANAX_TEACHER_API_KEY`.
+- **Data etiquette:** synthetic or publicly available data only — no scraping of services like Discord.
+- **PRs:** draft PRs are welcome; keep changes focused and include tests for new behavior.
+
+Questions or ideas? Open an issue.
 
 ## Honest limits
 
