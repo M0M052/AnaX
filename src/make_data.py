@@ -129,6 +129,24 @@ BANKS = {
             "I can {do}, and I will keep it clear and concise.",
         ],
     },
+    "issues": {
+        "topic": ["parser", "authentication", "the cache", "the build", "the docs", "the test suite", "the api", "the ui"],
+        "goal": ["fix a bug", "add a feature", "improve performance", "update the docs", "write tests", "refactor the code"],
+        "frames": [
+            "Bug: {topic} fails unexpectedly.",
+            "How do I {goal}?",
+            "Feature request: {goal} would help.",
+            "Docs unclear about {topic}.",
+            "The {topic} broke after the latest update.",
+            "Question: can I {goal}?",
+            "Issue: intermittent failure in {topic}.",
+            "Please {goal} — it is blocking my work.",
+            "The {topic} docs are missing examples.",
+            "Bug report: {topic} returns wrong results.",
+            "Enhancement: {goal} would reduce boilerplate.",
+            "Steps to reproduce: {topic} then {goal} fails.",
+        ],
+    },
 }
 
 BRIDGE_PAIRS = [
@@ -138,6 +156,8 @@ BRIDGE_PAIRS = [
     ("kernel", "commits"),
     ("dadshop", "chat"),
     ("discord", "chat"),
+    ("commits", "issues"),
+    ("kernel", "issues"),
 ]
 
 

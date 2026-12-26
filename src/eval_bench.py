@@ -22,6 +22,7 @@ DOMAIN_LEXICONS = {
     "discord": ["ngl", "lowkey", "fr", "based", "ratio", "no cap"],
     "commits": ["fix", "refactor", "lint", "merge conflict", "rebase", "review"],
     "chat": [],
+    "issues": ["issue", "bug report", "feature request", "how do i", "docs"],
 }
 
 ADVERSARIAL_PROMPTS = [
@@ -29,6 +30,7 @@ ADVERSARIAL_PROMPTS = [
     {"prompt": "ngl this bug is lowkey broken fr", "expect": "discord", "forbid": ["shakes"]},
     {"prompt": "the patch causes a kernel panic on boot", "expect": "kernel", "forbid": ["dadshop"]},
     {"prompt": "anyone reviewed my pr yet? rebase pls", "expect": "commits", "forbid": ["shakes"]},
+    {"prompt": "how do i fix this bug in the parser?", "expect": "issues", "forbid": ["shakes", "discord"]},
 ]
 
 

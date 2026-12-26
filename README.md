@@ -22,6 +22,7 @@ real training needs a GPU, real corpora, and (optionally) a teacher API key.
 | Chatbot front end | `src/chat.py` |
 | Synthetic starter corpus | `src/make_data.py` |
 | One-command phase runners | `src/phases.py` |
+| Repo commits + issues ingestion | `src/ingest_repo.py` |
 
 ## Domain sheet
 
@@ -33,6 +34,7 @@ real training needs a GPU, real corpora, and (optionally) a teacher API key.
 | discord | `<discord>` | chronically online mod | synthetic ToS-safe slang only | 2.0 |
 | commits | `<commits>` | chaotic contributor | public git messages + journal | 1.0 |
 | chat | `<chat>` | plain assistant | distilled giant transcripts | 1.0 |
+| issues | `<issues>` | helpful coding assistant | GitHub issues and PR discussions | 1.0 |
 
 ## Quick start (CPU, ~5 min)
 
@@ -85,6 +87,21 @@ repeated). A held-out slice per domain is used for perplexity tracking.
 # 5. meta touch: turn the training journal into commit-dialect training data
  python -m src.distill commits --metrics outputs/base/metrics.jsonl --out data/commits.jsonl
 ```
+
+## Coding-assistant track (real repo data)
+
+Ingest commit history and issues from a GitHub repo (requires an authenticated `gh` CLI), then train
+on just those domain files:
+
+```bash
+python -m src.ingest_repo --repo M0M052/AnaX --out data_coding --max-commits 200 --max-issues 100
+python -m src.phases phase2 --data-dir data_coding --preset tiny --steps 20000 --seq-len 256 --eval-every 1000
+```
+
+The ingester writes `commits.jsonl` (commit subjects, merges excluded) and `issues.jsonl` (issue
+title + body, pull requests excluded). It reads the repo's default branch. Use `--append` to combine
+multiple repos in one data dir; otherwise each run overwrites. Training uses whichever domain files
+exist in the data dir, so a coding-only corpus trains a two-expert model automatically.
 
 ## Phased execution (Phases 1–5)
 

@@ -76,9 +76,10 @@ def main():
         config = ModelConfig(**ckpt["config"])
     else:
         config = config_from_preset(args.preset, tokenizer.vocab_size)
-        if args.only_domain:
-            config.n_experts = 1
-            config.top_k = 1
+        active = [d for d in domains if pools.get(d)]
+        config.n_experts = max(1, len(active))
+        config.top_k = min(2, config.n_experts)
+        print(f"domains: {', '.join(active)} ({config.n_experts} experts)")
     model = PersonaMoE(config)
     if ckpt:
         model.load_state_dict(ckpt["model"])

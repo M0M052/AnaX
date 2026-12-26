@@ -12,6 +12,7 @@ DOMAIN_SHEET = [
     {"name": "discord", "tag": "<discord>", "weight": 2.0, "teacher_persona": "chronically online mod", "source": "synthetic ToS-safe slang corpus"},
     {"name": "commits", "tag": "<commits>", "weight": 1.0, "teacher_persona": "chaotic contributor", "source": "public git messages and synthetic"},
     {"name": "chat", "tag": "<chat>", "weight": 1.0, "teacher_persona": "plain assistant", "source": "distilled giant transcripts"},
+    {"name": "issues", "tag": "<issues>", "weight": 1.0, "teacher_persona": "helpful coding assistant", "source": "GitHub issues and pull request discussions"},
 ]
 DOMAINS = [d["name"] for d in DOMAIN_SHEET]
 TAGS = {d["name"]: d["tag"] for d in DOMAIN_SHEET}
