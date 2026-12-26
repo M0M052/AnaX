@@ -54,12 +54,20 @@ class RoPE(nn.Module):
     def __init__(self, head_dim, max_seq_len):
         super().__init__()
         inv_freq = 1.0 / (10000 ** (torch.arange(0, head_dim, 2).float() / head_dim))
-        freqs = torch.outer(torch.arange(max_seq_len).float(), inv_freq)
-        self.register_buffer("cos", freqs.cos(), persistent=False)
-        self.register_buffer("sin", freqs.sin(), persistent=False)
+        self.register_buffer("inv_freq", inv_freq, persistent=False)
+        self.register_buffer("cos", torch.empty(0), persistent=False)
+        self.register_buffer("sin", torch.empty(0), persistent=False)
+        self.extend(max_seq_len)
+
+    def extend(self, seq_len):
+        freqs = torch.outer(torch.arange(seq_len).float(), self.inv_freq)
+        self.cos = freqs.cos()
+        self.sin = freqs.sin()
 
     def forward(self, x):
         seq_len = x.shape[-2]
+        if seq_len > self.cos.shape[0]:
+            self.extend(seq_len)
         cos = self.cos[:seq_len][None, None]
         sin = self.sin[:seq_len][None, None]
         x_even = x[..., 0::2]

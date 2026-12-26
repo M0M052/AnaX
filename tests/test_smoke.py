@@ -66,6 +66,13 @@ class TestModel(unittest.TestCase):
         out = model.generate(ids, max_new_tokens=5)
         self.assertEqual(out.shape[1], ids.shape[1] + 5)
 
+    def test_seq_len_beyond_rope_cache(self):
+        model, tokenizer = make_tiny_model()
+        ids = torch.randint(0, tokenizer.vocab_size, (2, 300))
+        logits, _ = model(ids)
+        self.assertEqual(logits.shape[1], 300)
+        self.assertTrue(torch.isfinite(logits).all())
+
     def test_small_preset_under_100m(self):
         config = config_from_preset("small", 263)
         params = PersonaMoE(config).num_params()
