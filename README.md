@@ -88,8 +88,9 @@ by weighted sampling with replacement. A held-out slice per domain is used for p
 ## Phased execution (Phases 1–5)
 
 ```bash
-# synthetic starter corpus (replace with real tagged data for real runs)
-python -m src.make_data --out data --n 200 --bridges 100
+# synthetic starter corpus: 2000 unique examples/domain + 500 bridges by default
+# (replace with real tagged data for real runs)
+python -m src.make_data --out data
 
 python -m src.phases phase1                                      # transformer + router unit tests
 python -m src.phases phase2 --preset small --steps 20000         # baseline + ppl + bleed-through
@@ -142,6 +143,9 @@ adapters on the synthetic corpus instead.
 ## Honest limits
 
 - Byte-level tokenizer as a dependency-free baseline; swap in BPE for real runs.
+- Small synthetic corpora + many training steps cause verbatim memorization (ppl ≈ 1.0);
+  scale data diversity before reading too much into the metrics. The generator deduplicates
+  examples and defaults to 2000 unique samples per domain for this reason.
 - Purity bench uses lexicon hit rates as a heuristic, not a linguistic judge; the `--judge` mode
   needs a real teacher/judge API for the blind impersonation test.
 - Router training currently has load-balancing only — the plan's adversarial anti-bleed router

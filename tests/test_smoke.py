@@ -81,6 +81,20 @@ class TestModel(unittest.TestCase):
         print(f"\nsmall preset params: {params:,}")
 
 
+class TestTokenizer(unittest.TestCase):
+    def test_decode_skips_special_tokens(self):
+        tokenizer = ByteTokenizer(SPECIALS)
+        ids = tokenizer.encode("hello", domain_tag="<chat>")
+        self.assertEqual(tokenizer.decode(ids), "hello")
+        self.assertIn("<chat>", tokenizer.decode(ids, skip_special=False))
+
+    def test_generate_stop_id(self):
+        model, tokenizer = make_tiny_model()
+        ids = torch.tensor([tokenizer.encode("hello", add_eos=False)])
+        out = model.generate(ids, max_new_tokens=5, stop_id=tokenizer.eos_id)
+        self.assertLessEqual(out.shape[1], ids.shape[1] + 5)
+
+
 class TestData(unittest.TestCase):
     def test_pipeline_with_bridges(self):
         with tempfile.TemporaryDirectory() as tmp:

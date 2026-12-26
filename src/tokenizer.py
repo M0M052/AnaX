@@ -23,11 +23,11 @@ class ByteTokenizer:
         repeats = seq_len // len(ids) + 1
         return (ids * repeats)[:seq_len]
 
-    def decode(self, ids):
+    def decode(self, ids, skip_special=True):
         out = bytearray()
         for i in ids:
             if i < BYTE_VOCAB_SIZE:
                 out.append(i)
-            else:
+            elif not skip_special:
                 out.extend(self.specials[i - BYTE_VOCAB_SIZE].encode("utf-8"))
         return out.decode("utf-8", errors="replace")

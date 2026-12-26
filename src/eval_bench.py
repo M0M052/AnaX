@@ -44,7 +44,7 @@ def detect_domains(text):
 @torch.no_grad()
 def generate_text(model, tokenizer, prompt, domain, max_new_tokens=48, temperature=0.8):
     ids = tokenizer.encode(prompt, domain_tag=TAGS[domain], add_eos=False)
-    out = model.generate(torch.tensor([ids]), max_new_tokens, temperature)
+    out = model.generate(torch.tensor([ids]), max_new_tokens, temperature, stop_id=tokenizer.eos_id)
     return tokenizer.decode(out[0].tolist()[len(ids):])
 
 
