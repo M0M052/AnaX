@@ -168,7 +168,7 @@ def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--data-dir", default="data")
     common.add_argument("--out-root", default="outputs")
-    common.add_argument("--preset", choices=["tiny", "small"], default="tiny")
+    common.add_argument("--preset", choices=["tiny", "medium", "small"], default="tiny")
     common.add_argument("--steps", type=int, default=500)
     common.add_argument("--seq-len", type=int, default=128)
     common.add_argument("--eval-every", type=int, default=50)

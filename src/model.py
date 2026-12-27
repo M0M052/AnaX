@@ -24,6 +24,16 @@ class ModelConfig:
 
 PRESETS = {
     "tiny": ModelConfig(),
+    "medium": ModelConfig(
+        d_model=256,
+        n_layers=8,
+        n_heads=4,
+        n_kv_heads=2,
+        d_ff=640,
+        n_experts=6,
+        top_k=2,
+        max_seq_len=512,
+    ),
     "small": ModelConfig(
         d_model=512,
         n_layers=8,

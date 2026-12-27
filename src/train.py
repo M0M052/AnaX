@@ -66,7 +66,7 @@ def main():
     parser = argparse.ArgumentParser(description="Train PersonaMoE on tagged dialect mixtures.")
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--out", default="outputs/run")
-    parser.add_argument("--preset", choices=["tiny", "small"], default="tiny")
+    parser.add_argument("--preset", choices=["tiny", "medium", "small"], default="tiny")
     parser.add_argument("--init-from", default=None, help="checkpoint to initialize from (shared base for LoRA)")
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=8)

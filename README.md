@@ -62,6 +62,12 @@ python -m src.phases demo         # synthetic data + tiny train + bench, ~2 min 
 Demo artifacts land in `outputs/demo/`. On a GPU machine, install the CUDA build matching your
 driver from https://download.pytorch.org/whl/ instead.
 
+## Presets
+
+- `tiny`: ~0.2M params — demos and pipeline checks on CPU.
+- `medium`: **9.5M params** (2 experts, coding track) to **29M** (7 experts, full mix) — the CPU-friendly capacity jump.
+- `small`: ~81M params — GPU-oriented.
+
 ## Data format
 
 One JSONL file per domain in `data/`, plus an optional bridge file:
@@ -176,7 +182,7 @@ restored) — useful for small datasets.
 ## Verified smoke results (CPU, synthetic data)
 
 - 22 unit tests pass (`tests/`).
-- Parameter counts: tiny preset **~79K–202K** depending on active domains; small preset **80,908,288** (<100M target).
+- Parameter counts: tiny preset **~79K–202K**, medium preset **9,513,728** (2 experts) / **29,184,768** (7 experts), small preset **80,908,288** — all under the 100M target.
 - End-to-end exercised on CPU: corpus generation, training with per-domain eval, MicroDialectBench,
   LoRA adapter training/save/load, delta mixing, classifier routing, and repo ingestion
   (`src/ingest_repo.py`) against real GitHub repositories.

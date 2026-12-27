@@ -74,6 +74,16 @@ class TestModel(unittest.TestCase):
         self.assertEqual(logits.shape[1], 300)
         self.assertTrue(torch.isfinite(logits).all())
 
+    def test_medium_preset_cpu_sized(self):
+        config = config_from_preset("medium", 266)
+        config.n_experts = 2
+        params = PersonaMoE(config).num_params()
+        self.assertGreater(params, 5_000_000)
+        self.assertLess(params, 20_000_000)
+        print(f"\nmedium preset (2 experts) params: {params:,}")
+        config.n_experts = 7
+        self.assertLess(PersonaMoE(config).num_params(), 100_000_000)
+
     def test_small_preset_under_100m(self):
         config = config_from_preset("small", 263)
         params = PersonaMoE(config).num_params()
