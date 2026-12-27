@@ -117,6 +117,10 @@ class TestTokenizer(unittest.TestCase):
         self.assertIn(63, ids)
         self.assertIn(10, ids)
 
+    def test_eval_bench_uses_shared_specials(self):
+        from src import eval_bench
+        self.assertEqual(eval_bench.SPECIALS, SPECIALS)
+
     def test_encode_parses_special_tokens_in_text(self):
         tokenizer = ByteTokenizer(SPECIALS)
         ids = tokenizer.encode("<question> hi <answer> there", add_eos=False)

@@ -9,10 +9,9 @@ import torch
 
 from src.data import DOMAIN_SHEET, DOMAINS, TAGS, encode_examples, load_dataset
 from src.model import ModelConfig, PersonaMoE
-from src.train import perplexity_for_rows
+from src.train import SPECIALS, perplexity_for_rows
 from src.tokenizer import ByteTokenizer
 
-SPECIALS = ["<eos>"] + [TAGS[d] for d in DOMAINS]
 PERSONAS = {d["name"]: d["teacher_persona"] for d in DOMAIN_SHEET}
 
 DOMAIN_LEXICONS = {
