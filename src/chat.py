@@ -14,6 +14,7 @@ def main():
     parser.add_argument("--domain", choices=DOMAINS, default="chat")
     parser.add_argument("--max-new-tokens", type=int, default=64)
     parser.add_argument("--temperature", type=float, default=0.8)
+    parser.add_argument("--paired", action="store_true", help="format the prompt as <question>...<answer> for instruction-tuned chat")
     args = parser.parse_args()
 
     ckpt = torch.load(args.checkpoint, map_location="cpu")
@@ -28,7 +29,10 @@ def main():
             break
         if not prompt.strip():
             continue
-        ids = tokenizer.encode(prompt, domain_tag=TAGS[args.domain], add_eos=False)
+        if args.paired:
+            ids = tokenizer.encode(f"<question> {prompt} <answer>", domain_tag=TAGS[args.domain], add_eos=False)
+        else:
+            ids = tokenizer.encode(prompt, domain_tag=TAGS[args.domain], add_eos=False)
         out = model.generate(
             torch.tensor([ids]), args.max_new_tokens, args.temperature,
             stop_id=tokenizer.eos_id, allowed_ids=tokenizer.generation_ids,

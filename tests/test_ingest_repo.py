@@ -1,6 +1,6 @@
 import unittest
 
-from src.ingest_repo import clean_commit_message, dedupe, issue_to_text
+from src.ingest_repo import clean_commit_message, dedupe, issue_to_text, thread_to_pairs
 
 
 class TestIngestRepo(unittest.TestCase):
@@ -21,6 +21,20 @@ class TestIngestRepo(unittest.TestCase):
 
     def test_dedupe(self):
         self.assertEqual(dedupe(["a", "b", "a", "c", "b"]), ["a", "b", "c"])
+
+    def test_thread_to_pairs(self):
+        thread = {"title": "Bug in parser", "body": "It crashes"}
+        comments = [
+            {"body": "random comment", "association": "NONE"},
+            {"body": "maintainer fix", "association": "MEMBER"},
+        ]
+        pairs = thread_to_pairs(thread, comments)
+        self.assertEqual(len(pairs), 2)
+        self.assertEqual(pairs[0]["prompt"], "Bug in parser\n\nIt crashes")
+        self.assertEqual(pairs[0]["response"], "maintainer fix")
+        self.assertEqual(pairs[1]["response"], "random comment")
+        self.assertEqual(len(thread_to_pairs(thread, comments, max_pairs=1)), 1)
+        self.assertEqual(thread_to_pairs({"title": "", "body": ""}, comments), [])
 
 
 if __name__ == "__main__":

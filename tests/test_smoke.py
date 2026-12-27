@@ -117,6 +117,14 @@ class TestTokenizer(unittest.TestCase):
         self.assertIn(63, ids)
         self.assertIn(10, ids)
 
+    def test_encode_parses_special_tokens_in_text(self):
+        tokenizer = ByteTokenizer(SPECIALS)
+        ids = tokenizer.encode("<question> hi <answer> there", add_eos=False)
+        self.assertEqual(ids[0], tokenizer.special_to_id["<question>"])
+        self.assertIn(tokenizer.special_to_id["<answer>"], ids)
+        self.assertIn(ord("h"), ids)
+        self.assertIn(ord("t"), ids)
+
     def test_generate_respects_allowed_ids(self):
         model, tokenizer = make_tiny_model()
         ids = torch.tensor([tokenizer.encode("hello", add_eos=False)])

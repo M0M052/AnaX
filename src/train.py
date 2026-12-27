@@ -11,7 +11,7 @@ from src.data import DOMAINS, TAGS, MixtureSampler, encode_examples, load_datase
 from src.model import ModelConfig, PersonaMoE, config_from_preset
 from src.tokenizer import ByteTokenizer
 
-SPECIALS = ["<eos>"] + [TAGS[d] for d in DOMAINS]
+SPECIALS = ["<eos>", "<question>", "<answer>"] + [TAGS[d] for d in DOMAINS]
 
 
 @torch.no_grad()

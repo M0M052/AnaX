@@ -1,3 +1,5 @@
+import re
+
 BYTE_VOCAB_SIZE = 256
 PRINTABLE_ASCII = set(range(32, 127)) | {10}
 QUESTION_MARK = ord("?")
@@ -11,14 +13,27 @@ class ByteTokenizer:
         self.eos_id = self.special_to_id["<eos>"]
         self.allowed = set(allowed_bytes) if allowed_bytes is not None else set(PRINTABLE_ASCII)
         self.generation_ids = sorted(self.allowed) + [self.eos_id]
+        pattern = "|".join(re.escape(s) for s in sorted(self.specials, key=len, reverse=True))
+        self._special_pattern = re.compile(f"({pattern})")
+
+    def _encode_text(self, text):
+        ids = []
+        for piece in self._special_pattern.split(text):
+            if not piece:
+                continue
+            if piece in self.special_to_id:
+                ids.append(self.special_to_id[piece])
+            else:
+                for ch in piece:
+                    code = ord(ch)
+                    ids.append(code if code in self.allowed else QUESTION_MARK)
+        return ids
 
     def encode(self, text, domain_tag=None, add_eos=True):
         ids = []
         if domain_tag is not None:
             ids.append(self.special_to_id[domain_tag])
-        for ch in text:
-            code = ord(ch)
-            ids.append(code if code in self.allowed else QUESTION_MARK)
+        ids.extend(self._encode_text(text))
         if add_eos:
             ids.append(self.eos_id)
         return ids

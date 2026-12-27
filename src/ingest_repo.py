@@ -6,6 +6,23 @@ import sys
 from pathlib import Path
 
 PER_PAGE = 100
+MAINTAINER_ASSOC = {"MEMBER", "OWNER", "COLLABORATOR"}
+
+
+def thread_to_pairs(thread, comments, max_pairs=3):
+    prompt = issue_to_text(thread.get("title"), thread.get("body"))
+    if not prompt:
+        return []
+    ranked = sorted(comments, key=lambda c: c.get("association") not in MAINTAINER_ASSOC)
+    pairs = []
+    for c in ranked:
+        response = issue_to_text("", c.get("body"))
+        if not response:
+            continue
+        pairs.append({"prompt": prompt, "response": response})
+        if len(pairs) >= max_pairs:
+            break
+    return pairs
 
 
 def clean_commit_message(message, min_chars=10, max_chars=280):
@@ -24,7 +41,10 @@ def issue_to_text(title, body, min_chars=10, max_chars=500):
     body = (body or "").strip()
     if not title and not body:
         return None
-    text = title + ("\n\n" + body if body else "")
+    if title and body:
+        text = title + "\n\n" + body
+    else:
+        text = title or body
     if len(text) < min_chars:
         return None
     return text[:max_chars]
@@ -100,6 +120,7 @@ def main():
         extra_query="&state=all",
     )
     texts = [t for t in (issue_to_text(r.get("title"), r.get("body")) for r in threads) if t]
+    pairs = []
     n_threads = 0
     n_comments = 0
     for r in threads:
@@ -110,22 +131,27 @@ def main():
         n_threads += 1
         try:
             comments = fetch_paginated(
-                f"repos/{args.repo}/issues/{r['number']}/comments", ".[] | {body: .body}", PER_PAGE
+                f"repos/{args.repo}/issues/{r['number']}/comments",
+                ".[] | {body: .body, association: .author_association}",
+                PER_PAGE,
             )
         except SystemExit as e:
             print(f"warning: could not fetch comments for #{r['number']}: {e}", file=sys.stderr)
             break
+        pairs.extend(thread_to_pairs(r, comments))
         for c in comments:
             t = issue_to_text("", c.get("body"))
             if t:
                 texts.append(t)
                 n_comments += 1
+    pair_texts = [f"<question> {p['prompt']} <answer> {p['response']}" for p in pairs]
+    texts.extend(pair_texts)
     texts = dedupe(texts)
     if texts:
         write_examples(out / "issues.jsonl", texts, args.append)
     print(
-        f"issues+PRs+comments: {len(texts)} examples "
-        f"({n_comments} comments from {n_threads} threads) -> {out / 'issues.jsonl'}"
+        f"issues+PRs+comments+pairs: {len(texts)} examples "
+        f"({n_comments} comments, {len(pairs)} instruction pairs from {n_threads} threads) -> {out / 'issues.jsonl'}"
     )
 
 

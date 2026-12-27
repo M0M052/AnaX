@@ -116,6 +116,14 @@ Training uses whichever domain files exist in the data dir, so a coding-only cor
 two-expert model automatically. Each domain keeps at least one held-out example when possible, so
 per-domain perplexity is never silently empty on small datasets.
 
+The ingester also writes **instruction pairs** into `issues.jsonl` using `<question>`/`<answer>`
+markers (prompt = issue/PR, response = a comment, maintainer comments preferred, up to 3 per
+thread). After training, use paired chat mode to get turn-taking replies:
+
+```bash
+python -m src.chat --checkpoint outputs/phase2/final.pt --domain issues --paired
+```
+
 ## Phased execution (Phases 1–5)
 
 ```bash
